@@ -1,0 +1,20 @@
+<?php
+session_start();
+require_once __DIR__ . '/config.php';
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: ../index.php'); exit; }
+$name = trim($_POST['name'] ?? '');
+$phone = trim($_POST['phone'] ?? '');
+$email = trim($_POST['email'] ?? '');
+$address = trim($_POST['address'] ?? '');
+$cart = json_decode($_POST['cart'] ?? '[]', true);
+if (!$name || !$phone || !$address || !is_array($cart) || !$cart) { http_response_code(400); exit('Please complete all required fields and add products to your bag.'); }
+$allowed = [1=>['OUD ROYALE',3490],2=>['NOOR',2990],3=>['MUSK AMBER',2190],4=>['MIDNIGHT OUD',1790]];
+$total = 0; $clean = [];
+foreach ($cart as $item) { $id=(int)($item['id']??0); $qty=max(1,min(20,(int)($item['qty']??1))); if(!isset($allowed[$id])) continue; $price=$allowed[$id][1]; $total += $price*$qty; $clean[]=['id'=>$id,'name'=>$allowed[$id][0],'qty'=>$qty,'price'=>$price]; }
+if (!$clean) exit('No valid products found in your bag.');
+try {
+    $pdo=db();
+    $stmt=$pdo->prepare('INSERT INTO orders (customer_name, phone, email, delivery_address, items_json, total_amount, payment_method) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    $stmt->execute([$name,$phone,$email,$address,json_encode($clean),$total,'Cash on Delivery']);
+    echo '<!doctype html><meta name="viewport" content="width=device-width"><title>Order received | REHMAT</title><body style="background:#0c0c0b;color:#eee8dc;font:16px Arial;padding:12vh 8%;text-align:center"><h1 style="color:#c6a66b">Thank you for choosing REHMAT.</h1><p>Your order has been received. We will contact you to confirm delivery.</p><a style="color:#e0c58e" href="../index.php">Return to REHMAT</a></body>';
+} catch (Throwable $e) { http_response_code(500); echo 'Order could not be saved. Please check your database setup in php/config.php and import php/create_tables.sql.'; }
